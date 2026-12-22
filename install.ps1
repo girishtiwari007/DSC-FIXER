@@ -6,7 +6,7 @@ param([ValidateSet('menu','console','gui','check','othergui','crisgui','crisinst
 $ErrorActionPreference='Stop'
 if($env:OS -ne 'Windows_NT'){throw 'This tool requires Windows.'}
 if($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage'){throw 'Organization policy restricts this session. Ask IT to approve the tool.'}
-$script:DscLauncherHash='F11F397A52EDD1427C3CB9695694CEC85628157D7C18E408F05E8DA5EAE3AFD7'
+$script:DscLauncherHash='E0AD361FDC96E492878AE8AAAB8E9815F95204CC81849566A49DB9BB72F3729B'
 $script:DscLauncherUrl='https://raw.githubusercontent.com/girishtiwari007/DSC-FIXER/main/troubleshooter.ps1'
 $script:DscLauncherCache=$null
 $script:DscLauncherTheme=$null

@@ -2555,7 +2555,7 @@ function Start-Gui {
     $f = New-Object Windows.Forms.Form
     $f.Text = "$($Cfg.EditionName) | Build 2026.11.11.1 | DSS $($Cfg.DssVersion)"
     $f.Size = New-Object Drawing.Size(1100, 760); $f.MinimumSize = New-Object Drawing.Size(900, 600)
-    $f.TopMost=$true
+    $f.TopMost=$false
     $f.StartPosition = 'CenterScreen'; $f.Font = $font; $f.BackColor = [Drawing.Color]::White
     $G.Form = $f
 
@@ -2641,7 +2641,7 @@ function Start-Gui {
     $G.Battery=New-Object Windows.Forms.ProgressBar; $G.Battery.Dock='Fill'; $G.Battery.Minimum=0; $G.Battery.Maximum=100; $G.Battery.Style='Continuous'; $batteryFrame.Controls.Add($G.Battery)
     $batteryCap=New-Object Windows.Forms.Panel; $batteryCap.Location=New-Object Drawing.Point(229,60); $batteryCap.Size=New-Object Drawing.Size(5,10); $batteryCap.BackColor=[Drawing.Color]::FromArgb(41,83,137)
     $G.ProgressCount=New-Object Windows.Forms.Label; $G.ProgressCount.Location=New-Object Drawing.Point(248,55); $G.ProgressCount.Size=New-Object Drawing.Size(($progressPanel.Width-420),22); $G.ProgressCount.Anchor='Top,Left,Right'; $G.ProgressCount.Text='0 steps processed'
-    $G.PinTop=New-Object Windows.Forms.CheckBox; $G.PinTop.Text='Keep GUI on top'; $G.PinTop.Checked=$true; $G.PinTop.AutoSize=$true; $G.PinTop.Location=New-Object Drawing.Point(($progressPanel.Width-155),56); $G.PinTop.Anchor='Top,Right'
+    $G.PinTop=New-Object Windows.Forms.CheckBox; $G.PinTop.Text='Keep GUI on top'; $G.PinTop.Checked=$false; $G.PinTop.AutoSize=$true; $G.PinTop.Location=New-Object Drawing.Point(($progressPanel.Width-155),56); $G.PinTop.Anchor='Top,Right'
     $G.PinTop.Add_CheckedChanged({$script:G.Form.TopMost=$script:G.PinTop.Checked})
     $progressPanel.Controls.AddRange(@($G.Stage,$G.Target,$batteryFrame,$batteryCap,$G.ProgressCount,$G.PinTop))
 
@@ -2702,9 +2702,10 @@ function Start-Gui {
     $credit = New-Object Windows.Forms.Label
     $credit.Dock = 'Bottom'
     $credit.Height = 44
-    $credit.BackColor = [Drawing.Color]::FromArgb(255,245,205)
+    $credit.BackColor = [Drawing.Color]::FromArgb(255,225,122)
+    $credit.BorderStyle = 'FixedSingle'
     $credit.ForeColor = [Drawing.Color]::FromArgb(20,53,94)
-    $credit.Font = New-UiFont 'Segoe UI' 10
+    $credit.Font = New-UiFont 'Segoe UI' 10 -Bold
     $credit.TextAlign = 'MiddleCenter'
     $credit.Text = "Developed by Girish Tiwari  $([char]0x00B7)  $([char]0x00A9) 2026`r`nSenior Engineer Information Technology / Certified Microsoft Professional Engineer"
     $f.Controls.Add($credit)
