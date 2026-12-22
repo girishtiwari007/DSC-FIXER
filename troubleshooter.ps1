@@ -2645,6 +2645,44 @@ function Start-Gui {
     $G.PinTop.Add_CheckedChanged({$script:G.Form.TopMost=$script:G.PinTop.Checked})
     $progressPanel.Controls.AddRange(@($G.Stage,$G.Target,$batteryFrame,$batteryCap,$G.ProgressCount,$G.PinTop))
 
+    # Small topmost status window stays visible when the main form is minimized during work.
+    $mini=New-Object Windows.Forms.Form
+    $mini.Text='Troubleshooter progress';$mini.Size=New-Object Drawing.Size(480,204);$mini.MinimumSize=$mini.Size;$mini.MaximumSize=$mini.Size
+    $mini.FormBorderStyle='FixedToolWindow';$mini.StartPosition='Manual';$mini.ShowInTaskbar=$false;$mini.ControlBox=$false;$mini.TopMost=$true;$mini.BackColor=[Drawing.Color]::White
+    $G.MiniForm=$mini
+    $G.MiniCaption=New-Object Windows.Forms.Label;$G.MiniCaption.Location=New-Object Drawing.Point(14,10);$G.MiniCaption.Size=New-Object Drawing.Size(300,24);$G.MiniCaption.Text='Troubleshooter is running';$G.MiniCaption.Font=(New-UiFont 'Segoe UI' 10 -Bold);$G.MiniCaption.ForeColor=$C.Navy
+    $G.MiniRestore=New-Object Windows.Forms.Button;$G.MiniRestore.Location=New-Object Drawing.Point(342,8);$G.MiniRestore.Size=New-Object Drawing.Size(120,28);$G.MiniRestore.Text='Restore full GUI'
+    $G.MiniPhase=New-Object Windows.Forms.Label;$G.MiniPhase.Location=New-Object Drawing.Point(14,42);$G.MiniPhase.Size=New-Object Drawing.Size(448,20);$G.MiniPhase.Text='Step progress: waiting to start';$G.MiniPhase.AutoEllipsis=$true
+    $G.MiniBar=New-Object Windows.Forms.ProgressBar;$G.MiniBar.Location=New-Object Drawing.Point(14,65);$G.MiniBar.Size=New-Object Drawing.Size(448,18);$G.MiniBar.Minimum=0;$G.MiniBar.Maximum=100;$G.MiniBar.Style='Continuous'
+    $G.MiniTask=New-Object Windows.Forms.Label;$G.MiniTask.Location=New-Object Drawing.Point(14,90);$G.MiniTask.Size=New-Object Drawing.Size(448,20);$G.MiniTask.AutoEllipsis=$true;$G.MiniTask.Text='Current task will appear here.'
+    $G.MiniTarget=New-Object Windows.Forms.Label;$G.MiniTarget.Location=New-Object Drawing.Point(14,112);$G.MiniTarget.Size=New-Object Drawing.Size(448,20);$G.MiniTarget.AutoEllipsis=$true;$G.MiniTarget.ForeColor=$C.Mute
+    $G.MiniActivity=New-Object Windows.Forms.Label;$G.MiniActivity.Location=New-Object Drawing.Point(14,137);$G.MiniActivity.Size=New-Object Drawing.Size(448,20);$G.MiniActivity.Text='Minimize the main window to keep this panel visible.';$G.MiniActivity.ForeColor=$C.Fix
+    $G.MiniIndeterminate=New-Object Windows.Forms.ProgressBar;$G.MiniIndeterminate.Location=New-Object Drawing.Point(14,160);$G.MiniIndeterminate.Size=New-Object Drawing.Size(448,8);$G.MiniIndeterminate.Style='Marquee';$G.MiniIndeterminate.MarqueeAnimationSpeed=35;$G.MiniIndeterminate.Visible=$false
+    $mini.Controls.AddRange(@($G.MiniCaption,$G.MiniRestore,$G.MiniPhase,$G.MiniBar,$G.MiniTask,$G.MiniTarget,$G.MiniActivity,$G.MiniIndeterminate))
+    $G.MiniTimer=New-Object Windows.Forms.Timer;$G.MiniTimer.Interval=450;$G.MiniDots=0
+    $G.MiniTimer.Add_Tick({
+        try{$g=$script:G;if(-not $g -or -not $g.MiniForm.Visible -or -not $g.Busy){$g.MiniTimer.Stop();return};$g.MiniDots=($g.MiniDots+1)%4;$g.MiniActivity.Text='Working'+('.' * $g.MiniDots)+'  Current step is still running';$g.MiniActivity.ForeColor=$(if($g.MiniDots -in 1,3){$script:GC.Fix}else{$script:GC.Navy})}catch{Write-DscError $_ 'Minimized progress animation'}
+    })
+    $G.MiniRestore.Add_Click({
+        try{$g=$script:G;$g.MiniTimer.Stop();$g.MiniForm.Hide();if($g.Form.WindowState -eq [Windows.Forms.FormWindowState]::Minimized){$g.Form.WindowState=[Windows.Forms.FormWindowState]::Normal};$g.Form.TopMost=$g.PinTop.Checked;$g.Form.BringToFront();[void]$g.Form.Activate()}catch{Write-DscError $_ 'Restore troubleshooter window'}
+    })
+    $script:SyncMinimizedProgress={
+        $g=$script:G;if(-not $g -or -not $g.MiniForm -or $g.MiniForm.IsDisposed){return}
+        $g.MiniBar.Value=[Math]::Max(0,[Math]::Min(100,[int]$g.Battery.Value))
+        $g.MiniPhase.Text='Step progress: '+$g.ProgressCount.Text
+        $g.MiniTask.Text=$g.Stage.Text
+        $g.MiniTarget.Text=$g.Target.Text
+    }
+    $script:ShowMinimizedProgress={
+        $g=$script:G;if(-not $g -or -not $g.MiniForm -or $g.MiniForm.IsDisposed){return}
+        if(-not $g.MiniForm.Visible){$area=[Windows.Forms.Screen]::PrimaryScreen.WorkingArea;$g.MiniForm.Location=New-Object Drawing.Point(($area.Right-$g.MiniForm.Width-18),($area.Bottom-$g.MiniForm.Height-18));$g.MiniForm.Show()}
+        $g.MiniForm.TopMost=$true;$g.MiniIndeterminate.Visible=$true;$g.MiniForm.BringToFront();$g.MiniTimer.Start();& $script:SyncMinimizedProgress
+    }
+    $f.Add_Resize({
+        try{$g=$script:G;if(-not $g -or -not $g.MiniForm){return};if($g.Form.WindowState -eq [Windows.Forms.FormWindowState]::Minimized){if($g.Busy){& $script:ShowMinimizedProgress}else{$g.MiniForm.Hide();$g.MiniTimer.Stop();$g.MiniIndeterminate.Visible=$false}}else{$g.MiniForm.Hide();$g.MiniTimer.Stop();$g.MiniIndeterminate.Visible=$false}}catch{Write-DscError $_ 'Minimized progress window state'}
+    })
+    $G.PinTop.Add_CheckedChanged({$script:G.Form.TopMost=$script:G.PinTop.Checked;if($script:G.MiniForm.Visible){$script:G.MiniForm.TopMost=$true}})
+
     # list + details
     $split = New-Object Windows.Forms.SplitContainer; $split.Dock = 'Fill'; $split.Orientation = 'Horizontal'
     $lv = New-Object Windows.Forms.ListView; $lv.Dock = 'Fill'; $lv.View = 'Details'; $lv.FullRowSelect = $true; $lv.CheckBoxes = $true
@@ -2676,7 +2714,7 @@ function Start-Gui {
 
     # ---- helpers bound to the window
     $script:UiLog = { param($m, $clr) $box = $script:G.Txt; if ($box -and $script:G.LogMode) { $box.AppendText($m + "`r`n") } }
-    $script:UiStatus = { param($m,$target) $script:G.Stat.Text = $m; $script:G.Stage.Text=$m; if($target){$script:G.Target.Text=$target}; [System.Windows.Forms.Application]::DoEvents() }
+    $script:UiStatus = { param($m,$target) $script:G.Stat.Text = $m; $script:G.Stage.Text=$m; if($target){$script:G.Target.Text=$target}; if($script:SyncMinimizedProgress){& $script:SyncMinimizedProgress}; [System.Windows.Forms.Application]::DoEvents() }
     $script:UiRow = {
         param($d)
         try { & $script:UiRowInner $d } catch { Write-DscError $_ 'Caught exception'; Log "row display error [$($d.No)]: $($_.Exception.Message)" }
@@ -2734,6 +2772,7 @@ function Start-Gui {
             $ui.Battery.Value=$pct; $ui.Prog.Value=$pct
         }
         if($null -ne $ui.ProgressDone){$ui.ProgressCount.Text="$($ui.ProgressPhase): $($ui.ProgressDone.Count)/$($ui.ProgressTotal) steps ($($ui.Battery.Value)%); see results for success."}
+        if($script:SyncMinimizedProgress){& $script:SyncMinimizedProgress}
         [System.Windows.Forms.Application]::DoEvents()
     }
 
@@ -2755,6 +2794,7 @@ function Start-Gui {
         $script:G.BRetry.Enabled = (-not $b -and $script:G.List.SelectedItems.Count -eq 1)
         $script:G.Prog.Visible = $b
         $script:G.Form.Cursor = $(if ($b) { [Windows.Forms.Cursors]::WaitCursor } else { [Windows.Forms.Cursors]::Default })
+        if($b -and $script:G.Form.WindowState -eq [Windows.Forms.FormWindowState]::Minimized){& $script:ShowMinimizedProgress}elseif(-not $b -and $script:G.MiniForm.Visible){$script:G.MiniTimer.Stop();$script:G.MiniIndeterminate.Visible=$false;$script:G.MiniActivity.Text=$(if($script:CancelRequested){'Stopped. Restore the GUI to review.'}else{'Finished. Restore the GUI to review results.'});& $script:SyncMinimizedProgress}
         [System.Windows.Forms.Application]::DoEvents()
     }
     function Show-Detail {
@@ -2906,7 +2946,7 @@ function Start-Gui {
         try { [void](Invoke-OptionalJavaUpdate -Confirmed); Invoke-GuiTest -Full; Show-Detail }
         finally { Set-Busy $false }
     } })
-    $f.Add_FormClosed({ $script:UiJavaOffer = $null; $script:G.JavaTimer.Stop(); $script:G.JavaTimer.Dispose(); $script:G.Flash.Stop(); $script:G.Flash.Dispose() })
+    $f.Add_FormClosed({ $script:UiJavaOffer = $null; $script:G.MiniTimer.Stop(); $script:G.MiniTimer.Dispose(); if($script:G.MiniForm -and -not $script:G.MiniForm.IsDisposed){$script:G.MiniForm.Hide();$script:G.MiniForm.Dispose()}; $script:G.JavaTimer.Stop(); $script:G.JavaTimer.Dispose(); $script:G.Flash.Stop(); $script:G.Flash.Dispose() })
     $G.BCancel.Add_Click({ Invoke-UiSafe {
         $script:CancelRequested=$true; $script:G.BCancel.Enabled=$false
         $script:G.Stat.Text='Cancel requested. The current operation will finish; remaining fixes will be skipped.'
